@@ -343,12 +343,15 @@ const PDFQuadrant: React.FC<{
             size="small" 
             onClick={() => onPDFRemove(quadrant)}
             sx={{ 
-              color: '#666666',
+              color: '#FFFFFF',
+              backgroundColor: '#d32f2f',
+              border: '1px solid #d32f2f',
               minWidth: 'auto',
               p: 0.5,
               '&:hover': {
-                color: '#000000',
-                backgroundColor: 'rgba(0, 0, 0, 0.04)'
+                color: '#FFFFFF',
+                borderColor: '#b71c1c',
+                backgroundColor: '#b71c1c'
               }
             }}
           >
