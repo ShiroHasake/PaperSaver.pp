@@ -19,6 +19,8 @@ import {
   CloudUpload as CloudUploadIcon, 
   Delete as DeleteIcon,
   PanTool as PanToolIcon,
+  ContentCopy as ContentCopyIcon,
+  ClearAll as ClearAllIcon,
   PictureAsPdf as PdfIcon,
   Print as PrintIcon,
   PictureAsPdf as SavePdfIcon
@@ -551,6 +553,19 @@ const SimpleApp: React.FC = () => {
     ? ['top', 'bottom']
     : ['topLeft', 'topRight', 'bottomLeft', 'bottomRight'];
 
+  const handleClearAll = () => {
+    activeQuadrants.forEach(quadrant => handlePDFRemove(quadrant));
+  };
+
+  const handleFillAll = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file && file.type === 'application/pdf') {
+      handleClearAll();
+      activeQuadrants.forEach(quadrant => handlePDFUpload(quadrant, file));
+    }
+    event.target.value = '';
+  };
+
   const handlePrint = async () => {
     const pdfDoc = await PDFDocument.create();
     const pageWidth = paperSize === 'A4' ? 595 : 612;
@@ -715,6 +730,30 @@ const SimpleApp: React.FC = () => {
                   </Button>
                 ))}
               </Box>
+              <input
+                type="file"
+                accept=".pdf"
+                onChange={handleFillAll}
+                style={{ display: 'none' }}
+                id="file-input-fill-all"
+              />
+              <Button
+                variant="outlined"
+                startIcon={<ContentCopyIcon />}
+                onClick={() => document.getElementById('file-input-fill-all')?.click()}
+                sx={{ borderRadius: 1, px: 2, py: 1.5, fontWeight: 600, textTransform: 'none', whiteSpace: 'nowrap', borderColor: '#FFFFFF', color: '#FFFFFF', '&:hover': { borderColor: '#FFFFFF', backgroundColor: 'rgba(255, 255, 255, 0.1)' } }}
+              >
+                Fill all
+              </Button>
+              <Button
+                variant="outlined"
+                startIcon={<ClearAllIcon />}
+                onClick={handleClearAll}
+                disabled={pdfCount === 0}
+                sx={{ borderRadius: 1, px: 2, py: 1.5, fontWeight: 600, textTransform: 'none', whiteSpace: 'nowrap', borderColor: pdfCount === 0 ? '#CCCCCC' : '#FFFFFF', color: '#FFFFFF', '&:hover': { borderColor: '#FFFFFF', backgroundColor: 'rgba(255, 255, 255, 0.1)' } }}
+              >
+                Clear all
+              </Button>
               <FormControl variant="outlined" size="small" sx={{ minWidth: 140, mr: 2, '& .MuiOutlinedInput-root': { color: 'white', borderRadius: 1, '& fieldset': { borderColor: 'rgba(255, 255, 255, 0.5)' }, '&:hover fieldset': { borderColor: 'rgba(255, 255, 255, 0.8)' }, '&.Mui-focused fieldset': { borderColor: 'white', borderWidth: 2 } }, '& .MuiInputLabel-root': { color: 'rgba(255, 255, 255, 0.8)', fontWeight: 500, '&.Mui-focused': { color: 'white' } }, '& .MuiSelect-icon': { color: 'white' } }}>
                 <InputLabel>Paper Size</InputLabel>
                 <Select
