@@ -1,13 +1,13 @@
 {
-  "name": "papersaver",
+  "name": "papersaver.pp",
   "private": false,
   "version": "1.0.0",
   "description": "A modern web application designed to help small businesses optimize printing workflow, reduce paper waste, and contribute to environmental conservation",
   "type": "module",
-  "homepage": "https://github.com/jomon003/PaperSaver",
+  "homepage": "https://github.com/ShiroHasake/PaperSaver.pp",
   "repository": {
     "type": "git",
-    "url": "https://github.com/jomon003/PaperSaver.git"
+    "url": "https://github.com/ShiroHasake/PaperSaver.pp.git"
   },
   "keywords": ["pdf", "print", "react", "typescript", "document", "paper-saving", "environment", "sustainability", "business"],
   "author": "jomon003",
