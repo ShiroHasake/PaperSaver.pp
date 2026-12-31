@@ -18,6 +18,7 @@ import {
 import { 
   CloudUpload as CloudUploadIcon, 
   Delete as DeleteIcon,
+  PanTool as PanToolIcon,
   PictureAsPdf as PdfIcon,
   Print as PrintIcon,
   PictureAsPdf as SavePdfIcon
@@ -171,9 +172,14 @@ const PDFQuadrant: React.FC<{
   pdfFile: PDFFile | null;
   onPDFUpload: (quadrant: Quadrant, file: File) => void;
   onPDFRemove: (quadrant: Quadrant) => void;
+  onPDFCopy: (source: Quadrant, target: Quadrant) => void;
+  isCopying: boolean;
+  onCopyingChange: (isCopying: boolean) => void;
+  copyTarget: Quadrant | null;
+  onCopyTargetChange: (quadrant: Quadrant | null) => void;
   height: string;
   title: string;
-}> = ({ quadrant, pdfFile, onPDFUpload, onPDFRemove, height, title }) => {
+}> = ({ quadrant, pdfFile, onPDFUpload, onPDFRemove, onPDFCopy, isCopying, onCopyingChange, copyTarget, onCopyTargetChange, height, title }) => {
   const onDrop = useCallback((acceptedFiles: File[]) => {
     const file = acceptedFiles[0];
     if (file && file.type === 'application/pdf') {
@@ -195,9 +201,38 @@ const PDFQuadrant: React.FC<{
     event.target.value = '';
   };
 
+  const getCopyTarget = (event: React.PointerEvent) => {
+    const element = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-quadrant]');
+    const target = element?.getAttribute('data-quadrant') as Quadrant | null | undefined;
+    return target && target !== quadrant ? target : null;
+  };
+
+  const handleCopyStart = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    onCopyingChange(true);
+  };
+
+  const handleCopyMove = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (isCopying) onCopyTargetChange(getCopyTarget(event));
+  };
+
+  const handleCopyEnd = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (!isCopying) return;
+    const target = getCopyTarget(event);
+    if (target) onPDFCopy(quadrant, target);
+    handleCopyCancel();
+  };
+
+  const handleCopyCancel = () => {
+    onCopyingChange(false);
+    onCopyTargetChange(null);
+  };
+
   return (
     <Paper 
       elevation={2}
+      data-quadrant={quadrant}
       sx={{ 
         height, 
         display: 'flex', 
@@ -220,6 +255,17 @@ const PDFQuadrant: React.FC<{
         }
       }}
     >
+      {copyTarget === quadrant && (
+        <Box sx={{
+          position: 'absolute',
+          inset: 0,
+          zIndex: 1,
+          border: '3px dashed #2046cb',
+          borderRadius: 1,
+          backgroundColor: 'rgba(32, 70, 203, 0.2)',
+          pointerEvents: 'none'
+        }} />
+      )}
       {/* Content Area */}
       <Box sx={{ flex: 1, position: 'relative' }}>
         {!pdfFile ? (
@@ -339,24 +385,50 @@ const PDFQuadrant: React.FC<{
           )}
         </Box>
         {pdfFile && (
-          <Button 
-            size="small" 
-            onClick={() => onPDFRemove(quadrant)}
-            sx={{ 
-              color: '#FFFFFF',
-              backgroundColor: '#d32f2f',
-              border: '1px solid #d32f2f',
-              minWidth: 'auto',
-              p: 0.5,
-              '&:hover': {
+          <Box sx={{ display: 'flex', gap: 1 }}>
+            <Button 
+              size="small" 
+              aria-label="drag to copy to another quadrant"
+              onPointerDown={handleCopyStart}
+              onPointerMove={handleCopyMove}
+              onPointerUp={handleCopyEnd}
+              onPointerCancel={handleCopyCancel}
+              sx={{ 
                 color: '#FFFFFF',
-                borderColor: '#b71c1c',
-                backgroundColor: '#b71c1c'
-              }
-            }}
-          >
-            <DeleteIcon fontSize="small" />
-          </Button>
+                backgroundColor: '#2046cb',
+                border: '1px solid #2046cb',
+                minWidth: 'auto',
+                p: 0.5,
+                cursor: isCopying ? 'grabbing' : 'grab',
+                touchAction: 'none',
+                '&:hover': {
+                  color: '#FFFFFF',
+                  borderColor: '#1a3ba3',
+                  backgroundColor: '#1a3ba3'
+                }
+              }}
+            >
+              <PanToolIcon fontSize="small" />
+            </Button>
+            <Button 
+              size="small" 
+              onClick={() => onPDFRemove(quadrant)}
+              sx={{ 
+                color: '#FFFFFF',
+                backgroundColor: '#d32f2f',
+                border: '1px solid #d32f2f',
+                minWidth: 'auto',
+                p: 0.5,
+                '&:hover': {
+                  color: '#FFFFFF',
+                  borderColor: '#b71c1c',
+                  backgroundColor: '#b71c1c'
+                }
+              }}
+            >
+              <DeleteIcon fontSize="small" />
+            </Button>
+          </Box>
         )}
       </Box>
     </Paper>
@@ -427,6 +499,8 @@ const PrintOnlyPDFGrid: React.FC<{
 const SimpleApp: React.FC = () => {
   const [paperSize, setPaperSize] = useState<PaperSize>('A4');
   const [layout, setLayout] = useState<LayoutMode>(4);
+  const [isCopying, setIsCopying] = useState(false);
+  const [copyTarget, setCopyTarget] = useState<Quadrant | null>(null);
   const [quadrantPDFs, setQuadrantPDFs] = useState<{
     topLeft: PDFFile | null;
     topRight: PDFFile | null;
@@ -465,6 +539,13 @@ const SimpleApp: React.FC = () => {
       };
     });
   }, []);
+
+  const handlePDFCopy = (source: Quadrant, target: Quadrant) => {
+    const pdfFile = quadrantPDFs[source];
+    if (!pdfFile) return;
+    handlePDFRemove(target);
+    handlePDFUpload(target, pdfFile.file);
+  };
 
   const activeQuadrants: Quadrant[] = layout === 2
     ? ['top', 'bottom']
@@ -598,6 +679,9 @@ const SimpleApp: React.FC = () => {
           #root {
             min-height: 100vh;
             height: auto;
+          }
+          iframe {
+            pointer-events: ${isCopying ? 'none' : 'auto'};
           }
         `}
       </style>
@@ -973,6 +1057,11 @@ const SimpleApp: React.FC = () => {
                 pdfFile={quadrantPDFs.top}
                 onPDFUpload={handlePDFUpload}
                 onPDFRemove={handlePDFRemove}
+                onPDFCopy={handlePDFCopy}
+                isCopying={isCopying}
+                onCopyingChange={setIsCopying}
+                copyTarget={copyTarget}
+                onCopyTargetChange={setCopyTarget}
                 height="calc(50% - 8px)"
                 title="Top"
               />
@@ -981,6 +1070,11 @@ const SimpleApp: React.FC = () => {
                 pdfFile={quadrantPDFs.bottom}
                 onPDFUpload={handlePDFUpload}
                 onPDFRemove={handlePDFRemove}
+                onPDFCopy={handlePDFCopy}
+                isCopying={isCopying}
+                onCopyingChange={setIsCopying}
+                copyTarget={copyTarget}
+                onCopyTargetChange={setCopyTarget}
                 height="calc(50% - 8px)"
                 title="Bottom"
               />
@@ -994,6 +1088,11 @@ const SimpleApp: React.FC = () => {
                   pdfFile={quadrantPDFs.topLeft}
                   onPDFUpload={handlePDFUpload}
                   onPDFRemove={handlePDFRemove}
+                  onPDFCopy={handlePDFCopy}
+                  isCopying={isCopying}
+                  onCopyingChange={setIsCopying}
+                  copyTarget={copyTarget}
+                  onCopyTargetChange={setCopyTarget}
                   height="calc(50% - 8px)"
                   title="Top Left"
                 />
@@ -1002,6 +1101,11 @@ const SimpleApp: React.FC = () => {
                   pdfFile={quadrantPDFs.bottomLeft}
                   onPDFUpload={handlePDFUpload}
                   onPDFRemove={handlePDFRemove}
+                  onPDFCopy={handlePDFCopy}
+                  isCopying={isCopying}
+                  onCopyingChange={setIsCopying}
+                  copyTarget={copyTarget}
+                  onCopyTargetChange={setCopyTarget}
                   height="calc(50% - 8px)"
                   title="Bottom Left"
                 />
@@ -1013,6 +1117,11 @@ const SimpleApp: React.FC = () => {
                   pdfFile={quadrantPDFs.topRight}
                   onPDFUpload={handlePDFUpload}
                   onPDFRemove={handlePDFRemove}
+                  onPDFCopy={handlePDFCopy}
+                  isCopying={isCopying}
+                  onCopyingChange={setIsCopying}
+                  copyTarget={copyTarget}
+                  onCopyTargetChange={setCopyTarget}
                   height="calc(50% - 8px)"
                   title="Top Right"
                 />
@@ -1021,6 +1130,11 @@ const SimpleApp: React.FC = () => {
                   pdfFile={quadrantPDFs.bottomRight}
                   onPDFUpload={handlePDFUpload}
                   onPDFRemove={handlePDFRemove}
+                  onPDFCopy={handlePDFCopy}
+                  isCopying={isCopying}
+                  onCopyingChange={setIsCopying}
+                  copyTarget={copyTarget}
+                  onCopyTargetChange={setCopyTarget}
                   height="calc(50% - 8px)"
                   title="Bottom Right"
                 />
