@@ -89,9 +89,9 @@ const theme = createTheme({
 // Define types
 export type PaperSize = 'A4' | 'Letter';
 
-export type LayoutMode = 2 | 4;
+export type LayoutMode = 2 | 4 | 8;
 
-export type Quadrant = 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight' | 'top' | 'bottom';
+export type Quadrant = 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight' | 'top' | 'bottom' | 'upperTopLeft' | 'upperTopRight' | 'lowerTopLeft' | 'lowerTopRight' | 'upperBottomLeft' | 'upperBottomRight' | 'lowerBottomLeft' | 'lowerBottomRight';
 
 export interface PDFFile {
   file: File;
@@ -216,7 +216,10 @@ const PDFQuadrant: React.FC<{
   };
 
   const handleCopyMove = (event: React.PointerEvent<HTMLButtonElement>) => {
-    if (isCopying) onCopyTargetChange(getCopyTarget(event));
+    if (!isCopying) return;
+    if (event.clientY > window.innerHeight - 60) window.scrollBy(0, 20);
+    if (event.clientY < 60) window.scrollBy(0, -20);
+    onCopyTargetChange(getCopyTarget(event));
   };
 
   const handleCopyEnd = (event: React.PointerEvent<HTMLButtonElement>) => {
@@ -503,20 +506,21 @@ const SimpleApp: React.FC = () => {
   const [layout, setLayout] = useState<LayoutMode>(4);
   const [isCopying, setIsCopying] = useState(false);
   const [copyTarget, setCopyTarget] = useState<Quadrant | null>(null);
-  const [quadrantPDFs, setQuadrantPDFs] = useState<{
-    topLeft: PDFFile | null;
-    topRight: PDFFile | null;
-    bottomLeft: PDFFile | null;
-    bottomRight: PDFFile | null;
-    top: PDFFile | null;
-    bottom: PDFFile | null;
-  }>({
+  const [quadrantPDFs, setQuadrantPDFs] = useState<Record<Quadrant, PDFFile | null>>({
     topLeft: null,
     topRight: null,
     bottomLeft: null,
     bottomRight: null,
     top: null,
-    bottom: null,  });
+    bottom: null,
+    upperTopLeft: null,
+    upperTopRight: null,
+    lowerTopLeft: null,
+    lowerTopRight: null,
+    upperBottomLeft: null,
+    upperBottomRight: null,
+    lowerBottomLeft: null,
+    lowerBottomRight: null,  });
   const [isPrinting] = useState(false);  const [helpOpen, setHelpOpen] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
@@ -551,6 +555,8 @@ const SimpleApp: React.FC = () => {
 
   const activeQuadrants: Quadrant[] = layout === 2
     ? ['top', 'bottom']
+    : layout === 8
+    ? ['upperTopLeft', 'upperTopRight', 'lowerTopLeft', 'lowerTopRight', 'upperBottomLeft', 'upperBottomRight', 'lowerBottomLeft', 'lowerBottomRight']
     : ['topLeft', 'topRight', 'bottomLeft', 'bottomRight'];
 
   const handleClearAll = () => {
@@ -571,7 +577,12 @@ const SimpleApp: React.FC = () => {
     const pageWidth = paperSize === 'A4' ? 595 : 612;
     const pageHeight = paperSize === 'A4' ? 842 : 792;
     const page = pdfDoc.addPage([pageWidth, pageHeight]);
-    const quadrants = layout === 2 ? [
+    const quadrants = layout === 8 ? activeQuadrants.map((_, index) => ({
+      x: (index % 2) * pageWidth / 2,
+      y: (3 - Math.floor(index / 2)) * pageHeight / 4,
+      w: pageWidth / 2,
+      h: pageHeight / 4,
+    })) : layout === 2 ? [
       { x: 0, y: pageHeight / 2, w: pageWidth, h: pageHeight / 2 },
       { x: 0, y: 0, w: pageWidth, h: pageHeight / 2 },
     ] : [
@@ -592,7 +603,7 @@ const SimpleApp: React.FC = () => {
         const [srcPage] = await srcDoc.getPages();
         const embeddedPage = await pdfDoc.embedPage(srcPage);
         const { own, turn } = getPageRotation(srcPage);
-        const rotation = layout === 2 ? (own + turn) % 360 : 0;
+        const rotation = layout === 4 ? 0 : (own + turn) % 360;
         const isSideways = rotation % 180 !== 0;
         const srcWidth = isSideways ? embeddedPage.height : embeddedPage.width;
         const srcHeight = isSideways ? embeddedPage.width : embeddedPage.height;
@@ -629,7 +640,12 @@ const SimpleApp: React.FC = () => {
     const pageHeight = paperSize === 'A4' ? 842 : 792;
     const page = pdfDoc.addPage([pageWidth, pageHeight]);
     // Quadrant layout: [0]=topLeft, [1]=topRight, [2]=bottomLeft, [3]=bottomRight
-    const quadrants = layout === 2 ? [
+    const quadrants = layout === 8 ? activeQuadrants.map((_, index) => ({
+      x: (index % 2) * pageWidth / 2,
+      y: (3 - Math.floor(index / 2)) * pageHeight / 4,
+      w: pageWidth / 2,
+      h: pageHeight / 4,
+    })) : layout === 2 ? [
       { x: 0, y: pageHeight / 2, w: pageWidth, h: pageHeight / 2 },
       { x: 0, y: 0, w: pageWidth, h: pageHeight / 2 },
     ] : [
@@ -650,7 +666,7 @@ const SimpleApp: React.FC = () => {
         const [srcPage] = await srcDoc.getPages();
         const embeddedPage = await pdfDoc.embedPage(srcPage);
         const { own, turn } = getPageRotation(srcPage);
-        const rotation = layout === 2 ? (own + turn) % 360 : 0;
+        const rotation = layout === 4 ? 0 : (own + turn) % 360;
         const isSideways = rotation % 180 !== 0;
         const srcWidth = isSideways ? embeddedPage.height : embeddedPage.width;
         const srcHeight = isSideways ? embeddedPage.width : embeddedPage.height;
@@ -698,6 +714,7 @@ const SimpleApp: React.FC = () => {
           iframe {
             pointer-events: ${isCopying ? 'none' : 'auto'};
           }
+          ${layout === 8 ? 'body { overflow: clip visible !important; }' : ''}
         `}
       </style>
       <Box sx={{ 
@@ -716,7 +733,7 @@ const SimpleApp: React.FC = () => {
             </Typography>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
               <Box sx={{ display: 'flex', gap: 1 }}>
-                {([2, 4] as const).map((mode) => (
+                {([2, 4, 8] as const).map((mode) => (
                   <Button
                     key={mode}
                     variant={layout === mode ? 'contained' : 'outlined'}
@@ -1087,9 +1104,28 @@ const SimpleApp: React.FC = () => {
           mb: 2,
           gap: { xs: 2, md: 0 },
           minHeight: 0,
-          overflow: 'auto'
+          overflow: layout === 8 ? 'visible' : 'auto'
         }}>
-          {layout === 2 ? (
+          {layout === 8 ? (
+            <Box sx={{ flex: 1, display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, columnGap: 6, rowGap: 2, p: 2, minWidth: 0 }}>
+              {activeQuadrants.map((quadrant) => (
+                <PDFQuadrant
+                  key={quadrant}
+                  quadrant={quadrant}
+                  pdfFile={quadrantPDFs[quadrant]}
+                  onPDFUpload={handlePDFUpload}
+                  onPDFRemove={handlePDFRemove}
+                  onPDFCopy={handlePDFCopy}
+                  isCopying={isCopying}
+                  onCopyingChange={setIsCopying}
+                  copyTarget={copyTarget}
+                  onCopyTargetChange={setCopyTarget}
+                  height="max(300px, calc(var(--vh, 1vh) * 40))"
+                  title={quadrant.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase())}
+                />
+              ))}
+            </Box>
+          ) : layout === 2 ? (
             <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2, p: 2, minWidth: 0 }}>
               <PDFQuadrant
                 quadrant="top"
@@ -1187,7 +1223,9 @@ const SimpleApp: React.FC = () => {
             maxWidth: { xs: '100%', md: 400 }, 
             bgcolor: 'background.paper', 
             borderLeft: { md: '2px solid #e3f2fd' }, 
-            height: 'auto', 
+            height: layout === 8 ? { xs: 'auto', md: 'calc(var(--vh, 1vh) * 85)' } : 'auto', 
+            position: layout === 8 ? { xs: 'static', md: 'sticky' } : 'static',
+            top: 16,
             maxHeight: { xs: 'calc(var(--vh, 1vh) * 70)', md: 'calc(var(--vh, 1vh) * 85)' },
             minHeight: { xs: 400, md: 500 },
             p: 2, 
@@ -1233,7 +1271,7 @@ const SimpleApp: React.FC = () => {
                 <Box sx={{ 
                   display: 'grid', 
                   gridTemplateColumns: layout === 2 ? '1fr' : '1fr 1fr', 
-                  gridTemplateRows: '1fr 1fr', 
+                  gridTemplateRows: layout === 8 ? 'repeat(4, 1fr)' : '1fr 1fr', 
                   gap: '1px', 
                   height: '90%', 
                   width: '90%', 
@@ -1249,7 +1287,7 @@ const SimpleApp: React.FC = () => {
                       border: '0.5px solid #E0E0E0', 
                       overflow: 'hidden' 
                     }}>                      {quadrantPDFs[quadrant] ? (
-                        layout === 2 ? (
+                        layout !== 4 ? (
                           <RotatedPDFViewer file={quadrantPDFs[quadrant]!.file} />
                         ) : (
                           <SimplePDFViewer
